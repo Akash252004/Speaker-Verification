@@ -1,0 +1,17 @@
+CREATE TABLE IF NOT EXISTS voice_users (
+  user_id VARCHAR(64) PRIMARY KEY,
+  embedding JSON NOT NULL,
+  samples_count INT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  feature_config_version VARCHAR(64) NOT NULL,
+  model_version VARCHAR(128) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS voice_logs (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  user_id VARCHAR(64),
+  score DOUBLE,
+  success BOOLEAN,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+

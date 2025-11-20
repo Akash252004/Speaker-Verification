@@ -1,9 +1,28 @@
-ipython == 8.10.0
+ipython==8.10.0
+numpy==1.22.0
+pyaudio>=0.2.13
+pydub==0.24.1
+tensorflow==2.11.1
+protobuf>=3.9.2,<3.20
 
-numpy == 1.22.0 
+# API / server
+fastapi
+uvicorn[standard]
+requests
 
-pyaudio == 0.2.11
+# Streamlit UI
+streamlit
+streamlit-mic-recorder
+matplotlib<3.8
 
-pydub == 0.24.1
+# DB
+pymysql
 
-tensorflow == 2.11.1
+# Audio utils
+soundfile
+librosa
+resampy
+
+# Export
+tf2onnx
+onnx

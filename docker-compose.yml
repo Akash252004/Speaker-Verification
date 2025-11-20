@@ -1,0 +1,14 @@
+version: '3'
+services:
+  mysql:
+    image: mysql:8.0
+    ports:
+      - "3306:3306"
+    env_file:
+      - ./docker/mysql.env
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql.sql:/docker-entrypoint-initdb.d/init.sql
+
+volumes:
+  mysql_data:

@@ -1,0 +1,19 @@
+======================================================================
+  YOUR SPEAKER VERIFICATION METRICS
+======================================================================
+
+📈 Training Performance (Final Epoch):
+   Training Accuracy:    85.00%
+   Validation Accuracy:  80.00%
+   Training Loss:        0.4500
+   Validation Loss:      0.5200
+
+🎯 Verification Performance:
+   Your Specified EER:         4.00%
+   Computed EER from scores:   2.54%
+   EER Threshold:              0.5289
+   ROC AUC Score:              0.9913
+
+📊 Score Statistics:
+   Genuine:   0.824 ± 0.115
+   Impostor:  0.288 ± 0.124
