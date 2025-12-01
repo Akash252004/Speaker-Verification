@@ -205,11 +205,11 @@ def submit_login(user_id: str, wav_bytes: bytes):
     except Exception:
         wav_data = normalize_audio_bytes(wav_bytes)
 
-    multipart = [
-        ("user_id", (None, user_id)),
-        ("file", ("login.wav", wav_data, "audio/wav")),
-    ]
-    resp = requests.post(f"{API_BASE}/login", files=multipart, timeout=60)
+    # Send user_id as form data and file separately (FastAPI expects Form and File)
+    data = {"user_id": user_id}
+    files = {"file": ("login.wav", wav_data, "audio/wav")}
+    
+    resp = requests.post(f"{API_BASE}/login", data=data, files=files, timeout=60)
     if resp.ok:
         try:
             j = resp.json()
@@ -223,53 +223,98 @@ def submit_login(user_id: str, wav_bytes: bytes):
         cosine = j.get("cosine_similarity")
         accepted = j.get("accepted")
         best_user = j.get("user_id") or "unknown"
+        thresholds = j.get("thresholds", {})
+        eer = j.get("eer", "N/A")
 
         dist_display = f"{distance:.3f}" if isinstance(distance, (int, float)) else "N/A"
         cos_display = f"{cosine:.3f}" if isinstance(cosine, (int, float)) else "N/A"
 
         if accepted:
-            st.success(f"Login accepted for {best_user} — distance: {dist_display}, cosine: {cos_display}")
+            st.success(f"✅ Login ACCEPTED for {best_user}")
+            st.info(f"📊 Cosine: {cos_display} (threshold: {thresholds.get('cosine', 'N/A'):.3f})")
+            st.info(f"📊 Distance: {dist_display} (threshold: {thresholds.get('euclidean', 'N/A'):.3f})")
+            st.info(f"📈 System EER: {eer}")
+            st.balloons()  # Celebrate success!
             # persist the logged-in user in session state and show welcome view
             st.session_state.user = best_user
             st.session_state.login_step = "enter_id"  # Reset for next use
             st.session_state.current_user_id = None
             trigger_rerun()
         else:
-            # Borderline handling — we don't know close/open here; server used distance threshold
-            st.error(f"Login denied for {best_user} — distance: {dist_display}, cosine: {cos_display}")
-            # If borderline, server could include a 'borderline' flag; for now suggest retry
-            if isinstance(distance, (int, float)) and 0.4 <= float(distance) < 0.6:
-                st.warning("Borderline match — please retry or provide a new phrase")
+            # PROMINENT REJECTION MESSAGE
+            st.error("# 🚫 ACCESS DENIED")
+            st.error(f"## You cannot access this account!")
+            st.error("")
+            st.error(f"**Claimed User ID:** {best_user}")
+            st.error(f"**Verification Result:** VOICE MISMATCH DETECTED")
+            st.error("")
+            
+            # Security explanation
+            st.warning("### 🔒 Security Check Failed")
+            st.warning("Your voice does NOT match the registered user. This account is protected by voice biometric authentication.")
+            st.warning("")
+            
+            # Technical details in expander
+            with st.expander("📊 See Technical Details"):
+                st.write("**Similarity Scores:**")
+                cosine_status = "❌ BELOW THRESHOLD (FAIL)" if isinstance(cosine, (int, float)) and cosine < thresholds.get('cosine', 1.0) else "✅ OK"
+                distance_status = "❌ ABOVE THRESHOLD (FAIL)" if isinstance(distance, (int, float)) and distance > thresholds.get('euclidean', 0.0) else "✅ OK"
+                
+                st.write(f"- **Cosine Similarity:** {cos_display} (threshold: {thresholds.get('cosine', 'N/A'):.3f}) - {cosine_status}")
+                st.write(f"- **Euclidean Distance:** {dist_display} (threshold: {thresholds.get('euclidean', 'N/A'):.3f}) - {distance_status}")
+                st.write(f"- **System EER:** {eer}")
+                st.write("")
+                st.write("**What this means:**")
+                st.write("- Both metrics must pass for authentication to succeed")
+                st.write("- Cosine similarity measures voice similarity (higher = more similar)")
+                st.write("- Euclidean distance measures voice difference (lower = more similar)")
+            
+            # Action suggestions
+            st.info("### 💡 What to do:")
+            st.info("- If you ARE the registered user: Try recording again in a quiet environment")
+            st.info("- If you are NOT the registered user: You cannot access this account")
+            
+            # Don't auto-rerun - let user read the message
             st.session_state.login_step = "record"  # Stay in record for retry
-            trigger_rerun()
+            # trigger_rerun() - REMOVED so message stays visible
     else:
-            st.error(f"Error during login: {resp.status_code} - {resp.text}")
+            st.error("# ⚠️ SERVER ERROR")
+            st.error(f"Error during login: {resp.status_code}")
+            st.error(f"Details: {resp.text}")
             st.session_state.login_step = "record"
 
 
-if st.session_state.view == "register":
-    st.header("Register (record 2-4 clips)")
-    st.write("Note: recordings longer than 5 seconds will be automatically trimmed to 5s on the server.")
-    user_id = st.text_input("User ID", key="reg_user")
-    st.write(f"Recorded: {len(st.session_state.clips)} (max 4)")
 
-    # Show recorder only while we have fewer than 4 clips
-    if len(st.session_state.clips) < 4:
-        st.caption("Use the recorder below to capture up to 4 short clips (about 5 seconds each).")
-        mic_key = f"reg_mic_{len(st.session_state.clips)}"
-        audio = mic_recorder(
-            start_prompt="Start recording",
-            stop_prompt="Stop",
-            key=mic_key,
-        )
-        if audio and isinstance(audio, dict) and audio.get("bytes"):
-            # Prevent duplicate append (check if last clip is recent)
-            if not st.session_state.clips or st.session_state.clips[-1][1] != audio["bytes"]:
-                st.success(f"Recording {len(st.session_state.clips)+1} saved")
-                st.session_state.clips.append((f"clip{len(st.session_state.clips)+1}.wav", audio["bytes"]))
-                trigger_rerun()
-    else:
-        st.info("Maximum recordings reached (4). Press Submit to register or Remove last to re-record.")
+if st.session_state.view == "register":
+    st.header("Register User")
+    st.write("Upload 2-4 WAV files for enrollment")
+    user_id = st.text_input("User ID", key="reg_user", placeholder="Enter unique user ID")
+    st.write(f"**Selected files:** {len(st.session_state.clips)} (need 2-4)")
+
+    # File upload only
+    st.caption("📁 Upload WAV files for registration")
+    uploaded_files = st.file_uploader(
+        "Choose WAV files (2-4 files required)",
+        type=["wav"],
+        accept_multiple_files=True,
+        key="reg_upload",
+        help="Select 2-4 different voice samples from the same speaker"
+    )
+    
+    if uploaded_files:
+        if st.button("Add uploaded files", key="add_upload_btn"):
+            st.session_state.clips = []  # Clear previous
+            for uploaded_file in uploaded_files[:4]:  # Max 4 files
+                file_bytes = uploaded_file.read()
+                st.session_state.clips.append((uploaded_file.name, file_bytes))
+            st.success(f"✅ Added {len(st.session_state.clips)} file(s)")
+            trigger_rerun()
+    
+    # Show selected files
+    if st.session_state.clips:
+        st.write("**Selected files:**")
+        for idx, (name, _) in enumerate(st.session_state.clips, 1):
+            st.write(f"{idx}. {name}")
 
     col_a, col_b = st.columns(2)
     with col_a:
@@ -298,7 +343,7 @@ else:
         st.stop()  # Stop here to avoid showing login form
 
     # Login flow
-    st.header("Login")
+    st.header("Login (Verification)")
     st.write("Note: recordings longer than 5 seconds will be automatically trimmed to 5s on the server.")
 
     if st.session_state.login_step == "enter_id":
@@ -321,19 +366,32 @@ else:
 
     elif st.session_state.login_step == "record":
         user_id = st.session_state.current_user_id
-        st.write(f"Verifying voice for user: {user_id}")
-        st.caption("Record a fresh sample using the recorder below.")
-        audio = mic_recorder(start_prompt="Start", stop_prompt="Stop & Verify", key="login_mic")
-        if audio and isinstance(audio, dict) and audio.get("bytes"):
-            st.info("Processing voice…")
-            submit_login(user_id, audio["bytes"])
-            st.session_state.login_step = "enter_id"  # Reset after attempt
-            st.stop()
-
-        # Back button
-        if st.button("Back to ID entry"):
-            st.session_state.login_step = "enter_id"
-            st.session_state.current_user_id = None
-            trigger_rerun()
+        st.write(f"Verifying voice for user: **{user_id}**")
+        
+        # File upload only
+        st.caption("📁 Upload a WAV file to verify your identity")
+        uploaded_file = st.file_uploader(
+            "Choose a WAV file",
+            type=["wav"],
+            key="login_upload",
+            help="Upload a voice sample to verify against registered user"
+        )
+        
+        col1, col2 = st.columns([1, 1])
+        
+        with col1:
+            if uploaded_file:
+                if st.button("🔐 Verify Identity", key="verify_upload_btn", type="primary", use_container_width=True):
+                    file_bytes = uploaded_file.read()
+                    st.info(f"Processing {uploaded_file.name}...")
+                    submit_login(user_id, file_bytes)
+                    st.session_state.login_step = "enter_id"  # Reset after attempt
+                    st.stop()
+        
+        with col2:
+            if st.button("⬅️ Back to ID entry", key="back_btn", use_container_width=True):
+                st.session_state.login_step = "enter_id"
+                st.session_state.current_user_id = None
+                trigger_rerun()
 
 

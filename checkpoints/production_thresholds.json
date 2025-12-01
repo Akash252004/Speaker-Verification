@@ -1,0 +1,18 @@
+{
+  "cosine_threshold": 0.5135393013825287,
+  "euclidean_threshold": 0.9856360461022164,
+  "eer_cosine": 0.04978340213147862,
+  "eer_euclidean": 0.04957887178428835,
+  "stats": {
+    "genuine_pairs": 443,
+    "impostor_pairs": 19557,
+    "genuine_cosine_mean": 0.8131464272422156,
+    "genuine_cosine_std": 0.17930298921411483,
+    "impostor_cosine_mean": 0.18329703734774347,
+    "impostor_cosine_std": 0.19799484003885498,
+    "genuine_euclidean_mean": 0.5613080243964765,
+    "genuine_euclidean_std": 0.2421580926475506,
+    "impostor_euclidean_mean": 1.2674095130816445,
+    "impostor_euclidean_std": 0.1645574302273676
+  }
+}
